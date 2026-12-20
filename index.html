@@ -4,12 +4,29 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JANコード記録アプリ</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cloudflare.com"></script>
+  <style>
+    body { font-family: -apple-system, sans-serif; text-align: center; margin: 0; padding: 20px; background: #f5f5f7; color: #333; }
+    .screen { display: none; max-width: 500px; margin: 0 auto; }
+    .screen.active { display: block; }
+    .card { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 15px; }
+    button { width: 100%; padding: 14px; font-size: 1rem; font-weight: bold; color: #fff; border: none; border-radius: 8px; margin-top: 10px; cursor: pointer; }
+    .btn-primary { background: #007aff; }
+    .btn-secondary { background: #8e8e93; }
+    .btn-success { background: #34c759; }
+    #reader { width: 100%; background: #000; border-radius: 12px; overflow: hidden; margin: 15px 0; }
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
+    .modal-overlay.active { display: flex; }
+    .modal-box { background: #fff; width: 100%; max-width: 340px; padding: 20px; border-radius: 12px; }
+    .jan-display { font-size: 1.3rem; font-weight: bold; color: #007aff; background: #f0f8ff; padding: 10px; border-radius: 8px; margin: 10px 0 15px; }
+    input { width: 100%; box-sizing: border-box; padding: 12px; font-size: 1.2rem; border: 2px solid #ccc; border-radius: 8px; text-align: center; margin: 8px 0 15px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { padding: 10px; border-bottom: 1px solid #eee; text-align: left; }
+    th { background: #007aff; color: #fff; }
+  </style>
 </head>
 <body>
   <h1>JANコード記録アプリ</h1>
-
   <!-- ① 開始確認画面 -->
   <div id="start-screen" class="screen active">
     <div class="card">
@@ -43,15 +60,92 @@
     <div class="card">
       <h2>記録一覧（全 <span id="total-count">0</span> 件）</h2>
       <table>
-        <thead>
-          <tr><th>No</th><th>JANコード</th><th>入力内容</th></tr>
-        </thead>
+        <thead><tr><th>No</th><th>JANコード</th><th>入力内容</th></tr></thead>
         <tbody id="result-tbody"></tbody>
       </table>
     </div>
     <button id="restart-btn" class="btn-primary">最初からやり直す</button>
   </div>
+  <script>
+    let records = [], currentJan = "", html5QrCode = null, lastCode = "", matchCount = 0;
+    const $ = (id) => document.getElementById(id);
 
-  <script src="app.js"></script>
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+      $(id).classList.add('active');
+    }
+
+    $('start-btn').onclick = () => {
+      records = [];
+      $('count-display').textContent = 0;
+      showScreen('scan-screen');
+      startScanner();
+    };
+
+    function startScanner() {
+      lastCode = ""; matchCount = 0;
+      $('scan-status').textContent = "カメラを起動中...";
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode("reader", {
+          formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8]
+        });
+      }
+      html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 280, height: 140 } },
+        (text) => {
+          if (!isValidJan(text)) return;
+          matchCount = (text === lastCode) ? matchCount + 1 : 1;
+          lastCode = text;
+          if (matchCount >= 2) html5QrCode.stop().finally(() => openModal(text));
+        },
+        () => {}
+      ).then(() => {
+        $('scan-status').textContent = "JANコードを枠内に合わせてください";
+      }).catch(err => {
+        $('scan-status').textContent = `エラー: ${err}`;
+      });
+    }
+    function openModal(jan) {
+      currentJan = jan;
+      $('modal-jan').textContent = jan;
+      $('item-input').value = "";
+      $('input-modal').classList.add('active');
+      setTimeout(() => $('item-input').focus(), 100);
+    }
+
+    function saveRecord() {
+      const val = $('item-input').value.trim() || "（未入力）";
+      records.push({ jan: currentJan, value: val });
+      $('count-display').textContent = records.length;
+      $('input-modal').classList.remove('active');
+    }
+
+    $('continue-btn').onclick = () => { saveRecord(); startScanner(); };
+    $('finish-btn').onclick = () => { saveRecord(); showResult(); };
+    $('abort-finish-btn').onclick = () => {
+      (html5QrCode && html5QrCode.isScanning) ? html5QrCode.stop().finally(showResult) : showResult();
+    };
+    $('restart-btn').onclick = () => showScreen('start-screen');
+
+    function showResult() {
+      $('total-count').textContent = records.length;
+      $('result-tbody').innerHTML = records.length === 0
+        ? '<tr><td colspan="3">記録はありません</td></tr>'
+        : records.map((r, i) => `<tr><td>${i + 1}</td><td>${r.jan}</td><td>${escapeHtml(r.value)}</td></tr>`).join('');
+      showScreen('result-screen');
+    }
+
+    function isValidJan(code) {
+      if (!/^\d{8}$|^\d{13}$/.test(code)) return false;
+      const d = code.split('').map(Number), check = d.pop();
+      const sum = d.reverse().reduce((acc, n, i) => acc + (i % 2 === 0 ? n * 3 : n), 0);
+      return check === (10 - (sum % 10)) % 10;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+  </script>
 </body>
 </html>
