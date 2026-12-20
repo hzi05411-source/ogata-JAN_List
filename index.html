@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>QRコードリーダー</title>
-  <!-- 安定性の高いcdnjsからライブラリを読み込み -->
+  <title>JANコードスキャナー（GAS連携）</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
   <style>
     body {
@@ -15,7 +14,7 @@
       background-color: #f5f5f7;
     }
     h1 {
-      font-size: 1.5rem;
+      font-size: 1.4rem;
       color: #333;
     }
     #reader {
@@ -34,6 +33,7 @@
       box-shadow: 0 2px 6px rgba(0,0,0,0.1);
       word-break: break-all;
       font-size: 1.1rem;
+      line-height: 1.5;
     }
     button {
       padding: 12px 24px;
@@ -52,12 +52,15 @@
 </head>
 <body>
 
-  <h1>QRコードスキャナー</h1>
+  <h1>JANコードスキャナー</h1>
   <button id="start-btn">カメラを起動する</button>
   <div id="reader"></div>
   <div id="result">読み取り結果がここに表示されます</div>
 
   <script>
+    // ★ここにGASで発行したウェブアプリのURLを貼り付けてください
+    const GAS_URL = "https://script.google.com/macros/s/AKfycby_hMBNXCFrR7TKgxxkSdFTKNnMj7ErWbnDlemjBU2w4g_8dhFf7BhSPN2E3NiY87Y/exec";
+
     const startBtn = document.getElementById('start-btn');
     const resultDiv = document.getElementById('result');
     let html5QrCode;
@@ -72,18 +75,21 @@
       resultDiv.textContent = "カメラを準備中...";
 
       html5QrCode = new Html5Qrcode("reader");
-      const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+      // JANコード（横長）を読み取りやすい枠サイズに設定
+      const config = { fps: 10, qrbox: { width: 280, height: 150 } };
 
       html5QrCode.start(
         { facingMode: "environment" },
         config,
         (decodedText, decodedResult) => {
-          resultDiv.innerHTML = `<strong>読み取り成功:</strong><br><a href="${decodedText}" target="_blank">${decodedText}</a>`;
-          
+          // 読み取り成功後、いったんカメラを停止
           html5QrCode.stop().then(() => {
             startBtn.disabled = false;
             startBtn.textContent = "もう一度スキャンする";
           });
+
+          // GASへデータを送信
+          sendToGas(decodedText);
         },
         (errorMessage) => {
           // スキャン中の解析エラーは無視
@@ -93,6 +99,24 @@
         startBtn.disabled = false;
       });
     });
+
+    // GASにJANコードを送信して結果を受け取る関数
+    function sendToGas(code) {
+      resultDiv.innerHTML = `読み取り: <strong>${code}</strong><br>GASに送信中...`;
+
+      // URLの末尾に ?code=読み取った数字 をつけて送信
+      const requestUrl = `${GAS_URL}?code=${encodeURIComponent(code)}`;
+
+      fetch(requestUrl)
+        .then(response => response.json())
+        .then(data => {
+          // GASから返ってきた結果を表示
+          resultDiv.innerHTML = `<strong>GASからの応答:</strong><br>${data.message}`;
+        })
+        .catch(error => {
+          resultDiv.innerHTML = `通信エラーが発生しました:<br>${error}`;
+        });
+    }
   </script>
 
 </body>
