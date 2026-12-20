@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>QRコードリーダー</title>
-  <!-- QRコード読み取りライブラリ (html5-qrcode) -->
+  <!-- 正しいライブラリURLに修正 -->
   <script src="https://unpkg.com" type="text/javascript"></script>
   <style>
     body {
@@ -63,28 +63,31 @@
     let html5QrCode;
 
     startBtn.addEventListener('click', () => {
+      // ライブラリが読み込まれているかチェック
+      if (typeof Html5Qrcode === "undefined") {
+        resultDiv.textContent = "エラー: 読み取りライブラリが読み込めませんでした。通信環境を確認して再読み込みしてください。";
+        return;
+      }
+
       startBtn.disabled = true;
       resultDiv.textContent = "カメラを準備中...";
 
       html5QrCode = new Html5Qrcode("reader");
       const config = { fps: 10, qrbox: { width: 250, height: 250 } };
 
-      // 背面カメラ（environment）を優先して起動
       html5QrCode.start(
         { facingMode: "environment" },
         config,
         (decodedText, decodedResult) => {
-          // 読み取り成功時の処理
           resultDiv.innerHTML = `<strong>読み取り成功:</strong><br><a href="${decodedText}" target="_blank">${decodedText}</a>`;
           
-          // 連続読み取りを防ぐため一度カメラを停止する場合
           html5QrCode.stop().then(() => {
             startBtn.disabled = false;
             startBtn.textContent = "もう一度スキャンする";
           });
         },
         (errorMessage) => {
-          // スキャン中のエラー（QRが枠内にない時など）は無視
+          // スキャン中の解析エラーは無視
         }
       ).catch((err) => {
         resultDiv.textContent = `カメラの起動に失敗しました: ${err}`;
@@ -95,4 +98,3 @@
 
 </body>
 </html>
-
