@@ -3,25 +3,96 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ページのタイトル</title>
-  <!-- 必要に応じてCSSファイルを読み込みます -->
-  <!-- <link rel="stylesheet" href="style.css"> -->
+  <title>QRコードリーダー</title>
+  <!-- QRコード読み取りライブラリ (html5-qrcode) -->
+  <script src="https://unpkg.com" type="text/javascript"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+      text-align: center;
+      margin: 0;
+      padding: 20px;
+      background-color: #f5f5f7;
+    }
+    h1 {
+      font-size: 1.5rem;
+      color: #333;
+    }
+    #reader {
+      width: 100%;
+      max-width: 400px;
+      margin: 20px auto;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    #result {
+      margin-top: 20px;
+      padding: 15px;
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      word-break: break-all;
+      font-size: 1.1rem;
+    }
+    button {
+      padding: 12px 24px;
+      font-size: 1rem;
+      background-color: #007aff;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    button:disabled {
+      background-color: #ccc;
+    }
+  </style>
 </head>
 <body>
 
-  <header>
-    <h1>サイトの見出し</h1>
-  </header>
+  <h1>QRコードスキャナー</h1>
+  <button id="start-btn">カメラを起動する</button>
+  <div id="reader"></div>
+  <div id="result">読み取り結果がここに表示されます</div>
 
-  <main>
-    <p>ここにメインのコンテンツを記述します。</p>
-  </main>
+  <script>
+    const startBtn = document.getElementById('start-btn');
+    const resultDiv = document.getElementById('result');
+    let html5QrCode;
 
-  <footer>
-    <p>&copy; 2026 サイト名</p>
-  </footer>
+    startBtn.addEventListener('click', () => {
+      startBtn.disabled = true;
+      resultDiv.textContent = "カメラを準備中...";
 
-  <!-- 必要に応じてJavaScriptファイルを読み込みます -->
-  <!-- <script src="script.js"></script> -->
+      html5QrCode = new Html5Qrcode("reader");
+      const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+
+      // 背面カメラ（environment）を優先して起動
+      html5QrCode.start(
+        { facingMode: "environment" },
+        config,
+        (decodedText, decodedResult) => {
+          // 読み取り成功時の処理
+          resultDiv.innerHTML = `<strong>読み取り成功:</strong><br><a href="${decodedText}" target="_blank">${decodedText}</a>`;
+          
+          // 連続読み取りを防ぐため一度カメラを停止する場合
+          html5QrCode.stop().then(() => {
+            startBtn.disabled = false;
+            startBtn.textContent = "もう一度スキャンする";
+          });
+        },
+        (errorMessage) => {
+          // スキャン中のエラー（QRが枠内にない時など）は無視
+        }
+      ).catch((err) => {
+        resultDiv.textContent = `カメラの起動に失敗しました: ${err}`;
+        startBtn.disabled = false;
+      });
+    });
+  </script>
+
 </body>
 </html>
+
