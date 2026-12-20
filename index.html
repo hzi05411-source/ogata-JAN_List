@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>QRコードリーダー</title>
-  <!-- 正しいライブラリURLに修正 -->
-  <script src="https://unpkg.com" type="text/javascript"></script>
+  <!-- 安定性の高いcdnjsからライブラリを読み込み -->
+  <script src="https://cloudflare.com"></script>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
@@ -63,9 +63,8 @@
     let html5QrCode;
 
     startBtn.addEventListener('click', () => {
-      // ライブラリが読み込まれているかチェック
       if (typeof Html5Qrcode === "undefined") {
-        resultDiv.textContent = "エラー: 読み取りライブラリが読み込めませんでした。通信環境を確認して再読み込みしてください。";
+        resultDiv.textContent = "エラー: ライブラリが読み込めませんでした。";
         return;
       }
 
