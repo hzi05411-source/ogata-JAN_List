@@ -65,6 +65,8 @@
         <tbody id="result-tbody"></tbody>
       </table>
     </div>
+    <button id="send-gas-btn" class="btn-success">GASに送信して照合する</button>
+    <div id="gas-status" style="margin-top:15px; font-weight:bold;"></div>
     <button id="restart-btn" class="btn-primary">最初からやり直す</button>
   </div>
   <script>
@@ -107,6 +109,7 @@
         $('scan-status').textContent = `エラー: ${err}`;
       });
     }
+    
     function openModal(jan) {
       currentJan = jan;
       $('modal-jan').textContent = jan;
@@ -147,6 +150,54 @@
     function escapeHtml(str) {
       return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     }
+    document.getElementById('send-gas-btn').onclick = () => {
+      if (records.length === 0) return alert("送信するデータがありません");
+      
+      const btn = document.getElementById('send-gas-btn');
+      const status = document.getElementById('gas-status');
+      btn.disabled = true;
+      status.textContent = "GASに送信・照合中...";
+
+      // 各行のチェックボックスの状態を取得してデータにまとめる
+      const checkboxes = document.querySelectorAll('.row-check');
+      const sendData = records.map((r, i) => ({
+        jan: r.jan,
+        value: r.value,
+        checked: checkboxes[i] ? checkboxes[i].checked : false
+      }));
+
+      // CORSエラーを防ぐため text/plain で送信
+      fetch(GAS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ records: sendData })
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.status === "success") {
+          status.textContent = "送信・照合が完了しました！";
+          // 戻ってきた照合結果（商品名つき）で表を更新
+          document.querySelector('#result-screen thead tr').innerHTML = 
+            '<th>済</th><th>JANコード</th><th>商品名</th><th>入力内容</th>';
+          $('result-tbody').innerHTML = data.results.map(r => `
+            <tr>
+              <td><input type="checkbox" ${r.checked ? 'checked' : ''}></td>
+              <td>${r.jan}</td>
+              <td>${escapeHtml(r.name)}</td>
+              <td>${escapeHtml(r.value)}</td>
+            </tr>`).join('');
+        } else {
+          status.textContent = "エラー: " + data.message;
+        }
+      })
+      .catch(err => {
+        status.textContent = "通信エラー: " + err;
+      })
+      .finally(() => {
+        btn.disabled = false;
+      });
+    };
+
   </script>
 </body>
 </html>
