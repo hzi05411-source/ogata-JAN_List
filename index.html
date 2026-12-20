@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>JANコードスキャナー（GAS連携）</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+  <title>JANコードスキャナー（誤読防止版）</title>
+  <script src="https://cloudflare.com"></script>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
@@ -64,6 +64,11 @@
     const startBtn = document.getElementById('start-btn');
     const resultDiv = document.getElementById('result');
     let html5QrCode;
+    
+    // 連続一致判定用の変数
+    let lastScannedCode = "";
+    let matchCount = 0;
+    const REQUIRED_MATCHES = 2; // 同じコードを何回連続で読んだら確定するか（2〜3回が目安）
 
     startBtn.addEventListener('click', () => {
       if (typeof Html5Qrcode === "undefined") {
@@ -73,23 +78,44 @@
 
       startBtn.disabled = true;
       resultDiv.textContent = "カメラを準備中...";
+      lastScannedCode = "";
+      matchCount = 0;
 
-      html5QrCode = new Html5Qrcode("reader");
-      // JANコード（横長）を読み取りやすい枠サイズに設定
-      const config = { fps: 10, qrbox: { width: 280, height: 150 } };
+      // ① 読み取り対象をJANコード（EAN_13とEAN_8）のみに限定
+      html5QrCode = new Html5Qrcode("reader", {
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8
+        ]
+      });
+
+      const config = { fps: 10, qrbox: { width: 280, height: 140 } };
 
       html5QrCode.start(
         { facingMode: "environment" },
         config,
         (decodedText, decodedResult) => {
-          // 読み取り成功後、いったんカメラを停止
-          html5QrCode.stop().then(() => {
-            startBtn.disabled = false;
-            startBtn.textContent = "もう一度スキャンする";
-          });
+          // ② チェックデジット（JANコードの正当性）を検証
+          if (!isValidJanCode(decodedText)) {
+            return; // 不正な番号なら無視してスキャン続行
+          }
 
-          // GASへデータを送信
-          sendToGas(decodedText);
+          // ③ 連続一致チェック（前回と同じ番号か確認）
+          if (decodedText === lastScannedCode) {
+            matchCount++;
+          } else {
+            lastScannedCode = decodedText;
+            matchCount = 1;
+          }
+
+          // 指定回数連続で一致したら確定！
+          if (matchCount >= REQUIRED_MATCHES) {
+            html5QrCode.stop().then(() => {
+              startBtn.disabled = false;
+              startBtn.textContent = "もう一度スキャンする";
+            });
+            sendToGas(decodedText);
+          }
         },
         (errorMessage) => {
           // スキャン中の解析エラーは無視
@@ -100,17 +126,32 @@
       });
     });
 
+    // JANコード（13桁・8桁）のチェックデジット検証関数
+    function isValidJanCode(code) {
+      if (!/^\d{8}$|^\d{13}$/.test(code)) return false;
+      
+      const digits = code.split('').map(Number);
+      const checkDigit = digits.pop();
+      let sum = 0;
+      
+      // 右端（チェックデジット除く）から奇数番目を3倍、偶数番目を1倍して合計
+      digits.reverse().forEach((num, idx) => {
+        sum += (idx % 2 === 0) ? num * 3 : num;
+      });
+      
+      const calculatedCheckDigit = (10 - (sum % 10)) % 10;
+      return checkDigit === calculatedCheckDigit;
+    }
+
     // GASにJANコードを送信して結果を受け取る関数
     function sendToGas(code) {
-      resultDiv.innerHTML = `読み取り: <strong>${code}</strong><br>GASに送信中...`;
+      resultDiv.innerHTML = `読み取り確定: <strong>${code}</strong><br>GASに送信中...`;
 
-      // URLの末尾に ?code=読み取った数字 をつけて送信
       const requestUrl = `${GAS_URL}?code=${encodeURIComponent(code)}`;
 
       fetch(requestUrl)
         .then(response => response.json())
         .then(data => {
-          // GASから返ってきた結果を表示
           resultDiv.innerHTML = `<strong>GASからの応答:</strong><br>${data.message}`;
         })
         .catch(error => {
@@ -121,3 +162,4 @@
 
 </body>
 </html>
+ん
