@@ -6,7 +6,7 @@
   <title>JANコード記録アプリ</title>
   <script>
     const s = document.createElement('script');
-    s.src = 'https://' + 'https://cloudflare.com' + '/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js';
+    s.src = 'https://' + 'cdnjs.' + 'cloudflare.com' + '/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js';
     document.head.appendChild(s);
   </script>
   <style>
@@ -78,7 +78,7 @@
     <button id="restart-btn" class="btn-primary">最初からやり直す</button>
   </div>
   <script>
-    const GAS_URL = "https://" + "https://google.com" + "/macros/s/AKfycbwvWbtZ1NsP5HPvgriYT9S7XvYnKqzgELaXyX4HfSCL__116aeAcyA0tgcODMFq2OmqXQ/exec";
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbwvWbtZ1NsP5HPvgriYT9S7XvYnKqzgELaXyX4HfSCL__116aeAcyA0tgcODMFq2OmqXQ/exec";
     
     let records = [], currentJan = "", html5QrCode = null, lastCode = "", matchCount = 0;
     const $ = (id) => document.getElementById(id);
