@@ -72,7 +72,7 @@
   <script>
   
       //ここにGASのウェブアプリURLを貼り付け";
-      const GAS_URL = "https://script.google.com/macros/s/AKfycby_hMBNXCFrR7TKgxxkSdFTKNnMj7ErWbnDlemjBU2w4g_8dhFf7BhSPN2E3NiY87Y/exec";
+      const GAS_URL = "https://script.google.com/macros/s/AKfycbwvWbtZ1NsP5HPvgriYT9S7XvYnKqzgELaXyX4HfSCL__116aeAcyA0tgcODMFq2OmqXQ/exec";
       
     let records = [], currentJan = "", html5QrCode = null, lastCode = "", matchCount = 0;
     const $ = (id) => document.getElementById(id);
@@ -158,7 +158,7 @@
     }
 
     function escapeHtml(str) {
-      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     }
 
     document.getElementById('send-gas-btn').onclick = () => {
