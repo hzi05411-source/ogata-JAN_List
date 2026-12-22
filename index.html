@@ -4,7 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JANコード記録アプリ</title>
-  <script src="https://cloudflare.com"></script>
+  <script>
+    const s = document.createElement('script');
+    s.src = 'https://cloudflare.com' + '/ajax/libs/html5-qrcode/2.3.8/' + 'html5-qrcode.min.js';
+    document.head.appendChild(s);
+  </script>
   <style>
     body { font-family: -apple-system, sans-serif; text-align: center; margin: 0; padding: 20px; background: #f5f5f7; color: #333; }
     .screen { display: none; max-width: 500px; margin: 0 auto; }
@@ -53,7 +57,7 @@
       <div id="modal-jan" class="jan-display"></div>
       <label for="item-input">数値・メモを入力してください</label>
       <button type="button" id="toggle-kb-btn" class="btn-toggle">⌨️ テキスト入力に切替</button>
-      <input type="text" id="item-input" inputmode="numeric" placeholder="例: 10">
+      <input type="tel" id="item-input" placeholder="例: 10">
       <button id="continue-btn" class="btn-primary">続ける（次のJANを読む）</button>
       <button id="finish-btn" class="btn-success">終了（一覧を表示する）</button>
     </div>
@@ -74,8 +78,8 @@
     <button id="restart-btn" class="btn-primary">最初からやり直す</button>
   </div>
   <script>
-    const GAS_URL = "https://google.com";
-      
+    const GAS_URL = "https://google.com" + "AKfycbwvWbtZ1NsP5HPvgriYT9S7XvYnKqzgELaXyX4HfSCL__116aeAcyA0tgcODMFq2OmqXQ" + "/exec";
+    
     let records = [], currentJan = "", html5QrCode = null, lastCode = "", matchCount = 0;
     const $ = (id) => document.getElementById(id);
 
@@ -121,13 +125,12 @@
     
     $('toggle-kb-btn').onclick = () => {
       const input = $('item-input');
-      const isNumeric = input.getAttribute('inputmode') === 'numeric';
-      if (isNumeric) {
-        input.setAttribute('inputmode', 'text');
+      if (input.type === 'tel') {
+        input.type = 'text';
         input.placeholder = "例: 棚移動・破損など";
         $('toggle-kb-btn').textContent = "🔢 数値入力に戻す";
       } else {
-        input.setAttribute('inputmode', 'numeric');
+        input.type = 'tel';
         input.placeholder = "例: 10";
         $('toggle-kb-btn').textContent = "⌨️ テキスト入力に切替";
       }
@@ -135,18 +138,20 @@
       setTimeout(() => input.focus(), 50);
     };
 
+
     function openModal(jan) {
       currentJan = jan;
       $('modal-jan').textContent = jan;
       const input = $('item-input');
       input.value = "";
-      input.setAttribute('inputmode', 'numeric');
+      input.type = 'tel';
       input.placeholder = "例: 10";
       $('toggle-kb-btn').textContent = "⌨️ テキスト入力に切替";
       
       $('input-modal').classList.add('active');
       setTimeout(() => input.focus(), 100);
     }
+
 
     function saveRecord() {
       const val = $('item-input').value.trim() || "（未入力）";
@@ -242,11 +247,8 @@
       
       const tsvLines = rows.map(tr => {
         const cells = Array.from(tr.querySelectorAll('th, td'));
-        return cells.map(cell => {
-          const cb = cell.querySelector('input[type="checkbox"]');
-          if (cb) return cb.checked ? "済" : "未";
-          return cell.textContent.trim();
-        }).join('\t');
+        // slice(1) で1列目の「済（チェック欄）」を除外する
+        return cells.slice(1).map(cell => cell.textContent.trim()).join('\t');
       });
 
       const copyText = tsvLines.join('\n');
