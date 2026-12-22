@@ -14,6 +14,7 @@
     .btn-primary { background: #007aff; }
     .btn-secondary { background: #8e8e93; }
     .btn-success { background: #34c759; }
+    .btn-toggle { background: #ff9500; padding: 8px 12px; font-size: 0.9rem; margin: 6px 0; }
     #reader { width: 100%; background: #000; border-radius: 12px; overflow: hidden; margin: 15px 0; }
     .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
     .modal-overlay.active { display: flex; }
@@ -50,8 +51,8 @@
       <div>読み取ったJANコード</div>
       <div id="modal-jan" class="jan-display"></div>
       <label for="item-input">数値・メモを入力してください</label>
-      <!-- inputmode="numeric" を削除し、テキスト・数字どちらも入力可能にしました -->
-      <input type="text" id="item-input" placeholder="例: 10 または 棚移動">
+      <button type="button" id="toggle-kb-btn" class="btn-toggle">⌨️ テキスト入力に切替</button>
+      <input type="text" id="item-input" inputmode="numeric" placeholder="例: 10">
       <button id="continue-btn" class="btn-primary">続ける（次のJANを読む）</button>
       <button id="finish-btn" class="btn-success">終了（一覧を表示する）</button>
     </div>
@@ -113,12 +114,36 @@
       });
     }
     
+    // キーボードモードの切り替え処理
+    $('toggle-kb-btn').onclick = () => {
+      const input = $('item-input');
+      const isNumeric = input.getAttribute('inputmode') === 'numeric';
+      if (isNumeric) {
+        input.setAttribute('inputmode', 'text');
+        input.placeholder = "例: 棚移動・破損など";
+        $('toggle-kb-btn').textContent = "🔢 数値入力に戻す";
+      } else {
+        input.setAttribute('inputmode', 'numeric');
+        input.placeholder = "例: 10";
+        $('toggle-kb-btn').textContent = "⌨️ テキスト入力に切替";
+      }
+      // iPhoneでキーボードを即座に再描画させるため一度フォーカスを外して当て直す
+      input.blur();
+      setTimeout(() => input.focus(), 50);
+    };
+
     function openModal(jan) {
       currentJan = jan;
       $('modal-jan').textContent = jan;
-      $('item-input').value = "";
+      const input = $('item-input');
+      input.value = "";
+      // 開くたびに初期状態（数値入力）にリセット
+      input.setAttribute('inputmode', 'numeric');
+      input.placeholder = "例: 10";
+      $('toggle-kb-btn').textContent = "⌨️ テキスト入力に切替";
+      
       $('input-modal').classList.add('active');
-      setTimeout(() => $('item-input').focus(), 100);
+      setTimeout(() => input.focus(), 100);
     }
 
     function saveRecord() {
