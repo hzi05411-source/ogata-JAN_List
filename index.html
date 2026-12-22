@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JANコード記録アプリ</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cloudflare.com"></script>
   <style>
     body { font-family: -apple-system, sans-serif; text-align: center; margin: 0; padding: 20px; background: #f5f5f7; color: #333; }
     .screen { display: none; max-width: 500px; margin: 0 auto; }
@@ -14,6 +14,7 @@
     .btn-primary { background: #007aff; }
     .btn-secondary { background: #8e8e93; }
     .btn-success { background: #34c759; }
+    .btn-copy { background: #5856d6; }
     .btn-toggle { background: #ff9500; padding: 8px 12px; font-size: 0.9rem; margin: 6px 0; }
     #reader { width: 100%; background: #000; border-radius: 12px; overflow: hidden; margin: 15px 0; }
     .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
@@ -21,8 +22,8 @@
     .modal-box { background: #fff; width: 100%; max-width: 340px; padding: 20px; border-radius: 12px; }
     .jan-display { font-size: 1.3rem; font-weight: bold; color: #007aff; background: #f0f8ff; padding: 10px; border-radius: 8px; margin: 10px 0 15px; }
     input { width: 100%; box-sizing: border-box; padding: 12px; font-size: 1.2rem; border: 2px solid #ccc; border-radius: 8px; text-align: center; margin: 8px 0 15px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    th, td { padding: 10px; border-bottom: 1px solid #eee; text-align: left; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid #eee; text-align: left; }
     th { background: #007aff; color: #fff; }
     input[type="checkbox"] { width: 22px; height: 22px; margin: 0; cursor: pointer; }
   </style>
@@ -62,17 +63,18 @@
   <div id="result-screen" class="screen">
     <div class="card">
       <h2>記録一覧（全 <span id="total-count">0</span> 件）</h2>
-      <table>
+      <table id="result-table">
         <thead><tr><th>済</th><th>No</th><th>JANコード</th><th>入力内容</th></tr></thead>
         <tbody id="result-tbody"></tbody>
       </table>
     </div>
     <button id="send-gas-btn" class="btn-success">GASに送信して照合する</button>
+    <button id="copy-list-btn" class="btn-copy">📋 一覧をコピー（スプレッドシート・メモ用）</button>
     <div id="gas-status" style="margin-top:15px; font-weight:bold;"></div>
     <button id="restart-btn" class="btn-primary">最初からやり直す</button>
   </div>
   <script>
-    const GAS_URL = "https://script.google.com/macros/s/AKfycbwvWbtZ1NsP5HPvgriYT9S7XvYnKqzgELaXyX4HfSCL__116aeAcyA0tgcODMFq2OmqXQ/exec";
+    const GAS_URL = "https://google.com";
       
     let records = [], currentJan = "", html5QrCode = null, lastCode = "", matchCount = 0;
     const $ = (id) => document.getElementById(id);
@@ -85,6 +87,9 @@
     $('start-btn').onclick = () => {
       records = [];
       $('count-display').textContent = 0;
+      $('gas-status').textContent = "";
+      document.querySelector('#result-table thead tr').innerHTML = 
+        '<th>済</th><th>No</th><th>JANコード</th><th>入力内容</th>';
       showScreen('scan-screen');
       startScanner();
     };
@@ -114,7 +119,6 @@
       });
     }
     
-    // キーボードモードの切り替え処理
     $('toggle-kb-btn').onclick = () => {
       const input = $('item-input');
       const isNumeric = input.getAttribute('inputmode') === 'numeric';
@@ -127,7 +131,6 @@
         input.placeholder = "例: 10";
         $('toggle-kb-btn').textContent = "⌨️ テキスト入力に切替";
       }
-      // iPhoneでキーボードを即座に再描画させるため一度フォーカスを外して当て直す
       input.blur();
       setTimeout(() => input.focus(), 50);
     };
@@ -137,7 +140,6 @@
       $('modal-jan').textContent = jan;
       const input = $('item-input');
       input.value = "";
-      // 開くたびに初期状態（数値入力）にリセット
       input.setAttribute('inputmode', 'numeric');
       input.placeholder = "例: 10";
       $('toggle-kb-btn').textContent = "⌨️ テキスト入力に切替";
@@ -182,14 +184,16 @@
     }
 
     function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+      map[String.fromCharCode(39)] = '&#39;';
+      return String(str).replace(/[&<>"']/g, m => map[m]);
     }
 
-    document.getElementById('send-gas-btn').onclick = () => {
+    $('send-gas-btn').onclick = () => {
       if (records.length === 0) return alert("送信するデータがありません");
       
-      const btn = document.getElementById('send-gas-btn');
-      const status = document.getElementById('gas-status');
+      const btn = $('send-gas-btn');
+      const status = $('gas-status');
       btn.disabled = true;
       status.textContent = "GASに送信・照合中...";
 
@@ -209,7 +213,7 @@
       .then(data => {
         if (data.status === "success") {
           status.textContent = "送信・照合が完了しました！";
-          document.querySelector('#result-screen thead tr').innerHTML = 
+          document.querySelector('#result-table thead tr').innerHTML = 
             '<th>済</th><th>JANコード</th><th>商品名</th><th>入力内容</th>';
           $('result-tbody').innerHTML = data.results.map(r => `
             <tr>
@@ -229,6 +233,60 @@
         btn.disabled = false;
       });
     };
+
+    $('copy-list-btn').onclick = () => {
+      if (records.length === 0) return alert("コピーするデータがありません");
+
+      const table = $('result-table');
+      const rows = Array.from(table.querySelectorAll('tr'));
+      
+      const tsvLines = rows.map(tr => {
+        const cells = Array.from(tr.querySelectorAll('th, td'));
+        return cells.map(cell => {
+          const cb = cell.querySelector('input[type="checkbox"]');
+          if (cb) return cb.checked ? "済" : "未";
+          return cell.textContent.trim();
+        }).join('\t');
+      });
+
+      const copyText = tsvLines.join('\n');
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(copyText)
+          .then(() => showCopySuccess())
+          .catch(() => fallbackCopy(copyText));
+      } else {
+        fallbackCopy(copyText);
+      }
+    };
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showCopySuccess();
+      } catch (err) {
+        alert("コピーに失敗しました");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function showCopySuccess() {
+      const btn = $('copy-list-btn');
+      const originalText = btn.textContent;
+      btn.textContent = "✅ コピーしました！（メモやシートに貼付可）";
+      btn.style.background = "#28a745";
+      setTimeout(() => {
+        btn.textContent = originalText;
+        btn.style.background = "#5856d6";
+      }, 2500);
+    }
   </script>
 </body>
 </html>
